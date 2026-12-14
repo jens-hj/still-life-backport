@@ -89,3 +89,55 @@ processResources {
     filesMatching('META-INF/neoforge.mods.toml') { expand version: project.version }
 }
 tasks.withType(Jar).configureEach { from('LICENSE') }
+
+def modrinthToken = providers.environmentVariable('MODRINTH_TOKEN').orElse(
+    providers.fileContents(layout.projectDirectory.file("${System.getProperty('user.home')}/.config/modrinth-token"))
+        .asText.map { it.trim() })
+def currentChangelog = providers.fileContents(layout.projectDirectory.file('CHANGELOG.md')).asText.map { text ->
+    def section = text.split(/(?m)^## /).find { it.startsWith("${version}\n") || it.startsWith("${version}\r") }
+    section ? section.substring(section.indexOf('\n') + 1).trim() : ''
+}
+modrinth {
+    token = modrinthToken
+    projectId = 'still-life-backport'
+    versionNumber = project.version.toString()
+    versionName = "${project.version} (NeoForge ${project.minecraft_version})"
+    versionType = 'release'
+    environment = 'client_and_server'
+    uploadFile = jar
+    additionalFiles { sourcesJar(tasks.named('sourcesJar')) }
+    gameVersions = [project.minecraft_version]
+    loaders = ['neoforge']
+    changelog = currentChangelog
+    dependencies {
+        required.project 'still-life'
+        required.project 'vanillabackport'
+        required.project 'lithosphere'
+        required.project 'more-density-functions'
+        optional.project 'dynamic-trees-still-life'
+    }
+    syncBodyFrom = file('docs/MODRINTH.md').text
+}
+tasks.named('modrinth') { notCompatibleWithConfigurationCache('Minotaur reads Task.project') }
+tasks.named('modrinthSyncBody') { notCompatibleWithConfigurationCache('Minotaur reads Task.project') }
+
+// Minotaur 2.10 does not implement -PmodrinthDryRun itself: print a preview and disable the upload.
+if (providers.gradleProperty('modrinthDryRun').isPresent()) {
+    tasks.register('modrinthPreview') {
+        dependsOn tasks.named('jar'), tasks.named('sourcesJar')
+        doLast {
+            println groovy.json.JsonOutput.prettyPrint(groovy.json.JsonOutput.toJson([
+                project: 'still-life-backport', version: project.version.toString(),
+                gameVersions: [project.minecraft_version], loaders: ['neoforge'],
+                environment: 'client_and_server',
+                file: tasks.jar.archiveFile.get().asFile.name,
+                sources: tasks.sourcesJar.archiveFile.get().asFile.name]))
+            println modrinth.changelog.get()
+            println 'Dry run: upload action disabled.'
+        }
+    }
+    tasks.named('modrinth') {
+        dependsOn 'modrinthPreview'
+        onlyIf { false }
+    }
+}
