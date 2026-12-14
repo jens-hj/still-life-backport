@@ -97,6 +97,10 @@ public final class Probe {
                         section.getStates().count((state, count) -> {
                             String block = BuiltInRegistries.BLOCK.getKey(state.getBlock()).toString();
                             if (WATCHED.contains(block)) blocks.merge(block, count, Integer::sum);
+                            // Dynamic Trees and its add-ons, when present: one total per mod.
+                            else if (block.startsWith("dt") || block.startsWith("dynamictrees")) {
+                                blocks.merge(block.substring(0, block.indexOf(':')) + ":*", count, Integer::sum);
+                            }
                         });
                     }
                     generated++;
