@@ -36,6 +36,8 @@ dependencies {
     // Same Gson the game ships on 1.21.1.
     testImplementation 'com.google.code.gson:gson:2.10.1'
     packMods "maven.modrinth:lithostitched:${project.lithostitched_version}"
+    // -PextraMods=<jar>,<jar> loads further mod jars from disk, to check Still Life next to another mod.
+    providers.gradleProperty('extraMods').getOrElse('').split(',').findAll { it }.each { packMods files(it) }
     // -PwithTrees adds Dynamic Trees and its Still Life add-on, which asks for Still Life 1 or newer.
     if (providers.gradleProperty('withTrees').isPresent()) {
         packMods "maven.modrinth:dynamictrees:${project.dynamictrees_version}"

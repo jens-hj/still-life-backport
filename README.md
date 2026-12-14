@@ -27,6 +27,7 @@ nix develop -c ./gradlew build              # compile, unit tests, jar
 nix develop -c ./gradlew runProbe           # headless server: generates chunks in every Still Life biome, then stops
 nix develop -c ./gradlew runProbe -PwithTrees        # same, with Dynamic Trees and its Still Life add-on
 nix develop -c ./gradlew runProbe -PprobeBiomes=20   # only the first 20 biomes
+nix develop -c ./gradlew runProbe -PextraMods=/path/a.jar,/path/b.jar   # load further mod jars next to Still Life
 ```
 
 `runProbe` downloads Still Life and the other mods from Modrinth for the test run only; none of them end up in the jar. It writes `build/run/probe/probe-result.txt` and ends with `status=ok` when every biome registered and generated.
