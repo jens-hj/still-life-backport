@@ -1,0 +1,7 @@
+{
+  "required": true,
+  "package": "dev.jensh.stilllifebackport.mixin",
+  "compatibilityLevel": "JAVA_21",
+  "mixins": ["RegistryDataLoaderMixin"],
+  "injectors": { "defaultRequire": 1 }
+}
