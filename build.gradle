@@ -1,0 +1,91 @@
+plugins {
+    id 'java-library'
+    id 'net.neoforged.moddev' version '2.0.150'
+    id 'com.modrinth.minotaur' version '2.10.0'
+}
+java {
+    toolchain.languageVersion = JavaLanguageVersion.of(21)
+    withSourcesJar()
+}
+repositories {
+    mavenCentral()
+    exclusiveContent {
+        forRepository { maven { name = 'modrinth'; url = 'https://api.modrinth.com/maven' } }
+        filter { includeGroup 'maven.modrinth' }
+    }
+}
+sourceSets {
+    testmod {
+        compileClasspath += sourceSets.main.compileClasspath + sourceSets.main.output
+        runtimeClasspath += sourceSets.main.runtimeClasspath
+    }
+}
+configurations {
+    // Mods the test server loads next to this one; never part of the published jar.
+    packMods { transitive = false }
+    runtimeClasspath.extendsFrom packMods
+}
+dependencies {
+    packMods "maven.modrinth:still-life:${project.still_life_version}"
+    packMods "maven.modrinth:lithosphere:${project.lithosphere_version}"
+    packMods "maven.modrinth:more-density-functions:${project.more_density_functions_version}"
+    packMods "maven.modrinth:vanillabackport:${project.vanillabackport_version}"
+    packMods "maven.modrinth:platform:${project.platform_version}"
+    testImplementation 'org.junit.jupiter:junit-jupiter:6.1.3'
+    testRuntimeOnly 'org.junit.platform:junit-platform-launcher'
+    // Same Gson the game ships on 1.21.1.
+    testImplementation 'com.google.code.gson:gson:2.10.1'
+    packMods "maven.modrinth:lithostitched:${project.lithostitched_version}"
+    // -PwithTrees adds Dynamic Trees and its Still Life add-on, which asks for Still Life 1 or newer.
+    if (providers.gradleProperty('withTrees').isPresent()) {
+        packMods "maven.modrinth:dynamictrees:${project.dynamictrees_version}"
+        packMods "maven.modrinth:dynamictreesplus:${project.dynamictreesplus_version}"
+        packMods "maven.modrinth:dynamic-trees-still-life:${project.dynamic_trees_still_life_version}"
+        packMods "maven.modrinth:sA2S5ZLK:${project.dtvanillabackport_version}"
+    }
+}
+
+def probeDirectory = layout.buildDirectory.dir('run/probe').get().asFile
+neoForge {
+    version = project.neo_version
+    mods {
+        still_life_backport { sourceSet sourceSets.main }
+        still_life_backport_test { sourceSet sourceSets.testmod }
+    }
+    runs {
+        // Headless dedicated server that generates a real Still Life world, audits it and stops.
+        probe {
+            server()
+            sourceSet = sourceSets.testmod
+            gameDirectory = probeDirectory
+            programArgument '--nogui'
+            systemProperty 'still_life_backport.probe', 'true'
+            jvmArgument '-Xmx6G'
+            if (providers.gradleProperty('probeBiomes').isPresent()) systemProperty 'still_life_backport.probe.biomes', providers.gradleProperty('probeBiomes').get()
+        }
+    }
+}
+tasks.named('runProbe') {
+    doFirst {
+        probeDirectory.mkdirs()
+        new File(probeDirectory, 'world').deleteDir()
+        new File(probeDirectory, 'probe-result.txt').delete()
+        new File(probeDirectory, 'eula.txt').text = 'eula=true\n'
+        new File(probeDirectory, 'server.properties').text =
+            'server-port=25599\nonline-mode=false\nmax-tick-time=-1\nview-distance=6\nlevel-seed=20261214\n'
+        // The same override a pack needs: the add-on's "Still Life 1 or newer" check cannot be met by any release.
+        def fml = new File(probeDirectory, 'config/fml.toml')
+        fml.parentFile.mkdirs()
+        fml.text = providers.gradleProperty('withTrees').isPresent()
+            ? '[dependencyOverrides]\ndtstilllife = ["-mr_still_life"]\n' : ''
+    }
+}
+
+test { useJUnitPlatform() }
+
+processResources {
+    from('icon.png')
+    inputs.property 'version', project.version
+    filesMatching('META-INF/neoforge.mods.toml') { expand version: project.version }
+}
+tasks.withType(Jar).configureEach { from('LICENSE') }
