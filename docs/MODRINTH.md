@@ -1,4 +1,4 @@
-<p align="center"><img src="https://raw.githubusercontent.com/jens-hj/still-life-backport/main/docs/icon.png" width="128" alt="A poplar and a bush on a strip of ground, next to two joined chain links"></p>
+<p align="center"><img src="https://raw.githubusercontent.com/jens-hj/still-life-backport/main/docs/icon.gif" width="160" alt="A small floating piece of landscape with a swaying poplar, a pale oak, a fallen log and wildflowers"></p>
 
 # Still Life Backport
 
